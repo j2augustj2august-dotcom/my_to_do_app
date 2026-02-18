@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Умный Список Дел</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+        }
+
+        .todo-item {
+            transition: all 0.2s ease;
+        }
+
+        .todo-item:hover {
+            transform: translateX(4px);
+        }
+
+        .completed {
+            text-decoration: line-through;
+            opacity: 0.6;
+        }
+
+        .priority-high { border-left: 4px solid #ef4444; }
+        .priority-medium { border-left: 4px solid #f59e0b; }
+        .priority-low { border-left: 4px solid #10b981; }
+
+        /* Кастомный скроллбар */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 10px;
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+    <div class="max-w-2xl mx-auto bg-white rounded-2xl shadow-xl overflow-hidden">
+        <!-- Заголовок -->
+        <div class="bg-indigo-600 p-6 text-white text-center">
+            <h1 class="text-2xl font-bold">Мои Задачи</h1>
+            <p id="stats" class="text-indigo-100 text-sm mt-1">Загрузка статистики...</p>
+        </div>
+
+        <!-- Форма добавления -->
+        <div class="p-6 border-b border-gray-100">
+            <div class="flex flex-col gap-3">
+                <input type="text" id="todoInput" placeholder="Что нужно сделать?" 
+                    class="w-full px-4 py-2 rounded-lg border border-gray-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition">
+                
+                <div class="flex flex-wrap gap-2 items-center">
+                    <select id="prioritySelect" class="px-3 py-2 rounded-lg border border-gray-200 text-sm focus:outline-none">
+                        <option value="low">Низкий приоритет</option>
+                        <option value="medium" selected>Средний приоритет</option>
+                        <option value="high">Высокий приоритет</option>
+                    </select>
+                    
+                    <select id="categorySelect" class="px-3 py-2 rounded-lg border border-gray-200 text-sm focus:outline-none">
+                        <option value="Личное">🏠 Личное</option>
+                        <option value="Работа">💼 Работа</option>
+                        <option value="Учеба">📚 Учеба</option>
+                        <option value="Покупки">🛒 Покупки</option>
+                    </select>
+
+                    <input type="date" id="dateInput" class="px-3 py-2 rounded-lg border border-gray-200 text-sm focus:outline-none">
+
+                    <button onclick="addTodo()" class="ml-auto bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-2 rounded-lg font-medium transition">
+                        Добавить
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Фильтры -->
+        <div class="px-6 py-3 bg-gray-50 flex gap-2 overflow-x-auto border-b border-gray-100">
+            <button onclick="setFilter('all')" class="filter-btn text-xs font-semibold px-3 py-1 rounded-full bg-indigo-100 text-indigo-700">Все</button>
+            <button onclick="setFilter('active')" class="filter-btn text-xs font-semibold px-3 py-1 rounded-full text-gray-500 hover:bg-gray-200">Активные</button>
+            <button onclick="setFilter('completed')" class="filter-btn text-xs font-semibold px-3 py-1 rounded-full text-gray-500 hover:bg-gray-200">Завершенные</button>
+        </div>
+
+        <!-- Список задач -->
+        <ul id="todoList" class="divide-y divide-gray-100 max-h-[500px] overflow-y-auto">
+            <!-- Задачи будут здесь -->
+        </ul>
+
+        <!-- Пустое состояние -->
+        <div id="emptyState" class="hidden p-12 text-center text-gray-400">
+            <p>Задач пока нет. Время что-нибудь запланировать!</p>
+        </div>
+    </div>
+
+    <script>
+        let todos = JSON.parse(localStorage.getItem('enhanced_todos')) || [];
+        let currentFilter = 'all';
+
+        function saveTodos() {
+            localStorage.setItem('enhanced_todos', JSON.stringify(todos));
+            renderTodos();
+        }
+
+        function addTodo() {
+            const input = document.getElementById('todoInput');
+            const priority = document.getElementById('prioritySelect').value;
+            const category = document.getElementById('categorySelect').value;
+            const dueDate = document.getElementById('dateInput').value;
+
+            if (input.value.trim() === '') return;
+
+            const newTodo = {
+                id: Date.now(),
+                text: input.value,
+                priority: priority,
+                category: category,
+                date: dueDate || 'Нет даты',
+                completed: false,
+                createdAt: new Date().toISOString()
+            };
+
+            todos.unshift(newTodo);
+            input.value = '';
+            saveTodos();
+        }
+
+        function toggleTodo(id) {
+            todos = todos.map(todo => 
+                todo.id === id ? { ...todo, completed: !todo.completed } : todo
+            );
+            saveTodos();
+        }
+
+        function deleteTodo(id) {
+            todos = todos.filter(todo => todo.id !== id);
+            saveTodos();
+        }
+
+        function setFilter(filter) {
+            currentFilter = filter;
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                btn.classList.remove('bg-indigo-100', 'text-indigo-700');
+                btn.classList.add('text-gray-500');
+            });
+            event.target.classList.add('bg-indigo-100', 'text-indigo-700');
+            renderTodos();
+        }
+
+        function renderTodos() {
+            const list = document.getElementById('todoList');
+            const emptyState = document.getElementById('emptyState');
+            const stats = document.getElementById('stats');
+            
+            let filteredTodos = todos;
+            if (currentFilter === 'active') filteredTodos = todos.filter(t => !t.completed);
+            if (currentFilter === 'completed') filteredTodos = todos.filter(t => t.completed);
+
+            list.innerHTML = '';
+            
+            if (filteredTodos.length === 0) {
+                emptyState.classList.remove('hidden');
+            } else {
+                emptyState.classList.add('hidden');
+                filteredTodos.forEach(todo => {
+                    const li = document.createElement('li');
+                    li.className = `todo-item p-4 flex items-center gap-4 bg-white priority-${todo.priority}`;
+                    
+                    li.innerHTML = `
+                        <input type="checkbox" ${todo.completed ? 'checked' : ''} 
+                            onchange="toggleTodo(${todo.id})"
+                            class="w-5 h-5 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500">
+                        
+                        <div class="flex-grow">
+                            <div class="flex items-center gap-2">
+                                <span class="text-xs px-2 py-0.5 rounded bg-gray-100 text-gray-600">${todo.category}</span>
+                                ${todo.date !== 'Нет даты' ? `<span class="text-[10px] text-gray-400">📅 ${todo.date}</span>` : ''}
+                            </div>
+                            <p class="text-gray-800 font-medium ${todo.completed ? 'completed' : ''}">${todo.text}</p>
+                        </div>
+
+                        <button onclick="deleteTodo(${todo.id})" class="text-gray-400 hover:text-red-500 transition">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                            </svg>
+                        </button>
+                    `;
+                    list.appendChild(li);
+                });
+            }
+
+            const activeCount = todos.filter(t => !t.completed).length;
+            stats.innerText = `У вас ${activeCount} активных ${getTaskWord(activeCount)}`;
+        }
+
+        function getTaskWord(count) {
+            const lastDigit = count % 10;
+            const lastTwoDigits = count % 100;
+            if (lastTwoDigits >= 11 && lastTwoDigits <= 19) return 'задач';
+            if (lastDigit === 1) return 'задача';
+            if (lastDigit >= 2 && lastDigit <= 4) return 'задачи';
+            return 'задач';
+        }
+
+        // Инициализация
+        window.onload = renderTodos;
+    </script>
+</body>
+</html>
